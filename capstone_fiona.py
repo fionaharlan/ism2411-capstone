@@ -1,7 +1,7 @@
 """
 ISM2411 Capstone — Small-Business Loan Portfolio Analysis
 Author: Fiona Harlan
-Milestone 13
+Date: 12/06/2026
 
 Observed Data Issues:
   1. Messy column names: All 11 columns contain spaces and capital letters
@@ -13,11 +13,11 @@ Observed Data Issues:
   7. Duplicate rows & category typos: Check exact duplicates and misspellings in "Industry"
 
 Business Questions:
-    1.
-    2.
-    3.
+    1. Is there a seasonal pattern in loan applications? Which months have the highest loan volume, and how much above the monthly average?
+    2. Which industries and regions have the highest loan paid-off rates, and which have the highest default rateS?
+    3. How does the loan paid-off rate and default rate change across different interest rate tiers?
 
-AI Disclosure: 
+AI Disclosure: AI built into Visual Studio Code assisted with the code, but the author is responsible for edits and the final code. All findings and questions are my own work and represent my own analysis. 
 """
 
 import pandas as pd
@@ -121,7 +121,7 @@ plt.legend()
 plt.tight_layout()
 plt.savefig("charts/q1_monthly_loan_volume.png", dpi=150, bbox_inches="tight")
 plt.show()
-# Finding: Loan applications show strong seasonality, peaking in March ($60.20M, or 44.93% above average) and September ($51.99M, or 25.15% above average), while dropping in midsummer and the end of the year.
+# Finding: Loan applications show that they are seasonal, peaking in March ($60.20M, or 44.93% above average) and September ($51.99M, or 25.15% above average), while dropping in midsummer and the end of the year.
 
 # 6. Business Question 2
 # Which industries and regions have the highest loan paid-off rates, and which have the highest default rateS?
@@ -149,5 +149,25 @@ axes[1].tick_params(axis="x", rotation=30)
 plt.tight_layout()
 plt.savefig("charts/q2_paid_off_default_rates.png", dpi=150, bbox_inches="tight")
 plt.show()
-# Finding: Professional Services has the highest paid-off rate (16.38%) with low defaults (5.27%), whereas Restaurants experience the highest default rate (19.88%) and lowest paid-off rate (11.49%), while regional repayment rates remain consistent across Tampa Bay, South Florida, and Central Florida.
+# Finding: Professional Services have the highest paid-off rate (16.38%) with low defaults (5.27%), and Restaurants have the highest default rate (19.88%) and lowest paid-off rate (11.49%), while regional repayment rates stay consistent across Tampa Bay, South Florida, and Central Florida.
 
+# 7. Business Question 3
+# How does the loan paid-off rate and default rate change across different interest rate tiers?
+tier_rates = df.groupby("rate_tier", observed=False)[["is_paid_off", "is_default"]].mean() * 100
+
+print("\nQ3 - Paid-Off and Default Rates by Interest Rate Tier (%):")
+print(tier_rates.round(2))
+
+ax = tier_rates.rename(columns={"is_paid_off": "Paid Off(%)", "is_default": "Default (%)"}).plot(kind="bar", figsize=(8, 5), color=["seagreen", "indianred"])
+plt.title("Loan Paid-Off vs. Default Rate by Interest Rate Tier")
+plt.xlabel("Interest Rate Tier")
+plt.ylabel("Percentage (%)")
+plt.xticks(rotation=0)
+plt.tight_layout()
+plt.savefig("charts/q3_paid_off_default_rates_by_tier.png", dpi=150, bbox_inches="tight")
+plt.show()
+# Finding: Default rates grow from 3.75% in low-rate loans to 19.47% in high-rate loans (>11.5%), showing that higher interest rates don't fully cover for the drastic increase in default risk.
+
+# 8. Save Clean Data
+df.to_csv("data/data_clean.csv", index=False)
+print("\nCapstone complete. Clean data saved to data/clean_data.csv")
