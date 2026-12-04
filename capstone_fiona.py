@@ -34,3 +34,91 @@ print(df.isnull().sum())
 
 # 2. Clean
 
+# Standardize column names
+# Reason: lowercase with underscores prevents KeyErrors from spaces and capitals
+df.columns = df.columns.str.lower().str.replace(" ", "_")
+
+# Parse application_date — format="mixed" rescues valid MM/DD/YYYY and month-name dates, while coercing junk ("00/00/0000", "TBD") to NaT
+# Reason: dates must be datetime objects for time-based analysis without losing valid alternate formats
+df["application_date"] = pd.to_datetime(df["application_date"], format="mixed", errors="coerce")
+
+# Drop rows missing essential identifiers
+# Reason: cannot track loan timelines without a valid application_date
+df = df.dropna(subset=["application_date"])
+
+# Fix loan_amount and profit: strip "$" and ",", convert to float
+# Reason: currency strings cannot be summed or averaged until converted to floats
+for col in ["loan_amount", "profit"]:
+    df[col] = df[col].str.replace("$", "", regex=False)
+    df[col] = df[col].str.replace(",", "", regex=False).astype(float)
+
+# Keep negative profit values (521 defaulted loans)
+# Reason: negative profit represents actual money lost on defaults; dropping them would mess up portfolio returns
+
+# Fix category typos: case and spaces first, then the misspellings value_counts() shows
+# Reason: merges misspelled industry labels into their actual categories
+df["industry"] = df["industry"].str.strip().str.title()
+df["industry"] = df["industry"].replace({
+    "Resturants": "Restaurants",
+    "Constrction": "Construction"
+})
+
+# Standardize remaining text columns and handle missing values
+# Reason: fill missing region with "Unknown" to keep valid loans; fill missing credit_score with median to avoid offset
+df["region"] = df["region"].str.strip().str.title().fillna("Unknown")
+df["loan_status"] = df["loan_status"].str.strip().str.title()
+df["credit_score"] = df["credit_score"].fillna(df["credit_score"].median())
+
+# Remove impossible values that describe() reveals
+# Reason: 9999 employees is an impossible placeholder value for a small business loan
+df = df[df["employees"] != 9999]
+
+# Remove duplicates
+# Reason: duplicate records double count loans and cause higher portfolio totals
+df = df.drop_duplicates()
+print("Clean shape:", df.shape)
+
+df.to_csv("data/clean_data.csv", index=False)
+
+import os
+os.makedirs("charts", exist_ok=True)
+
+# 3. Derived columns
+
+df["month"] = df["application_date"].dt.month
+df["quarter"] = df["application_date"].dt.quarter
+df["is_paid_off"] = df["loan_status"] == "Paid Off"
+df["is_default"] = df["loan_status"] == "Default"
+df["rate_tier"] = pd.cut(
+    df["interest_rate"],
+    bins=[0, 8.5, 11.5, 20],
+    labels=["Low (<=8.5%)", "Medium (8.5–11.5%)", "High (>11.5%)"]
+)
+
+# 4. Descriptive Summary
+
+print("\nDescriptive stats (clean):")
+print(df.describe())
+print("\nTotal profit by industry:")
+print(df.groupby("industry")["profit"].sum().sort_values(ascending=False))
+
+# 5. Business Question 1
+# Is there a seasonal pattern in loan applications? Which months have the highest loan volume, and how much above the monthly average?
+monthly_vol = df.groupby("month")["loan_amount"].sum() / 1e6  # in $ millions
+avg_vol = monthly_vol.mean()
+pct_above = ((monthly_vol - avg_vol) / avg_vol) * 100
+
+print("\nQ1 — Monthly Loan Volume ($M) and % Above/Below Average:")
+print(pd.DataFrame({"Volume ($M)": monthly_vol.round(2), "% vs Avg": pct_above.round(2)}))
+
+plt.figure(figsize=(9, 5))
+sns.barplot(x=monthly_vol.index, y=monthly_vol.values, color="steelblue")
+plt.axhline(avg_vol, color="crimson", linestyle="--", label=f"Monthly Avg (${avg_vol:.2f}M)")
+plt.title("Monthly Small-Business Loan Volume ($ Millions)")
+plt.xlabel("Application Month")
+plt.ylabel("Total Loan Volume ($ Millions)")
+plt.legend()
+plt.tight_layout()
+plt.savefig("charts/q1_monthly_loan_volume.png", dpi=150, bbox_inches="tight")
+plt.show()
+# Finding: Loan applications show strong seasonality, peaking in March ($60.20M, or 44.93% above average) and September ($51.99M, or 25.15% above average), while dropping in midsummer and the end of the year.
