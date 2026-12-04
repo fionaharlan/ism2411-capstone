@@ -122,3 +122,32 @@ plt.tight_layout()
 plt.savefig("charts/q1_monthly_loan_volume.png", dpi=150, bbox_inches="tight")
 plt.show()
 # Finding: Loan applications show strong seasonality, peaking in March ($60.20M, or 44.93% above average) and September ($51.99M, or 25.15% above average), while dropping in midsummer and the end of the year.
+
+# 6. Business Question 2
+# Which industries and regions have the highest loan paid-off rates, and which have the highest default rateS?
+ind_rates = (df.groupby("industry")[["is_paid_off", "is_default"]].mean() * 100).sort_values("is_paid_off", ascending=False)
+reg_rates = (df[df["region"] != "Unknown"].groupby("region")[["is_paid_off", "is_default"]].mean() * 100).sort_values("is_paid_off", ascending=False)
+
+print("\nQ2 - Paid-Off and Default Rates by Industry (%):")
+print(ind_rates.round(2))
+print("\nQ2 - Paid-Off and Default Rates by Region (%):")
+print(reg_rates.round(2))
+
+fig, axes = plt.subplots(1, 2, figsize=(12, 5))
+ind_rates.rename(columns={"is_paid_off": "Paid Off (%)", "is_default": "Default Rate (%)"}).plot(kind="bar", ax=axes[0], color=["seagreen", "indianred"])
+axes[0].set_title("Loan Paid-Off vs. Default Rate by Industry")
+axes[0].set_xlabel("Industry")
+axes[0].set_ylabel("Percentage (%)")
+axes[0].tick_params(axis="x", rotation=45)
+
+reg_rates.rename(columns={"is_paid_off": "Paid Off (%)", "is_default": "Default Rate (%)"}).plot(kind="bar", ax=axes[1], color=["seagreen", "indianred"])
+axes[1].set_title("Loan Paid-Off vs. Default Rate by Region")
+axes[1].set_xlabel("Florida Region")
+axes[1].set_ylabel("Percentage (%)")
+axes[1].tick_params(axis="x", rotation=30)
+
+plt.tight_layout()
+plt.savefig("charts/q2_paid_off_default_rates.png", dpi=150, bbox_inches="tight")
+plt.show()
+# Finding: Professional Services has the highest paid-off rate (16.38%) with low defaults (5.27%), whereas Restaurants experience the highest default rate (19.88%) and lowest paid-off rate (11.49%), while regional repayment rates remain consistent across Tampa Bay, South Florida, and Central Florida.
+
